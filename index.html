@@ -1,1 +1,177 @@
+<!DOCTYPE html><html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hero Kalkulator</title>
+  <style>
+    :root{--bg:#fffef2;--accent:#ffd54a;--muted:#f6f0d6;--text:#222}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bg),#ffffff);color:var(--text)}
+    .calculator{width:360px;max-width:95vw;background:#fff;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(28,28,28,0.08)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ffc107);display:flex;align-items:center;justify-content:center;font-weight:700;color:#222}
+    h1{font-size:18px;margin:0}
+    .screen{background:var(--muted);border-radius:10px;padding:12px 14px;min-height:64px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:6px;margin-bottom:14px}
+    .expr{font-size:14px;color:#666;word-break:break-all}
+    .result{font-size:24px;font-weight:700}
+    .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    button{padding:14px;border-radius:10px;border:0;font-size:18px;background:#f5f5f5;cursor:pointer;box-shadow:inset 0 -2px 0 rgba(0,0,0,0.03)}
+    button.op{background:var(--accent);color:#111;font-weight:700}
+    button.clear{background:#ff6b6b;color:#fff}
+    button.equals{grid-column:span 2;background:#4caf50;color:#fff;font-weight:700}
+    .small{font-size:14px;padding:10px}
+    @media (max-width:420px){.calculator{padding:12px}.result{font-size:20px}}
+  </style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="Hero Kalkulator">
+    <div class="brand">
+      <div class="logo">HK</div>
+      <div>
+        <h1>Hero Kalkulator</h1>
+        <div style="font-size:12px;color:#666">Kalkulator sederhana — + − × ÷ %</div>
+      </div>
+    </div><div class="screen" aria-live="polite">
+  <div id="expression" class="expr">0</div>
+  <div id="result" class="result">0</div>
+</div>
 
+<div class="pad">
+  <button class="small clear" data-action="all-clear">AC</button>
+  <button class="small" data-action="back">⌫</button>
+  <button class="small" data-value="%">%</button>
+  <button class="op" data-value="/">÷</button>
+
+  <button data-value="7">7</button>
+  <button data-value="8">8</button>
+  <button data-value="9">9</button>
+  <button class="op" data-value="*">×</button>
+
+  <button data-value="4">4</button>
+  <button data-value="5">5</button>
+  <button data-value="6">6</button>
+  <button class="op" data-value="-">−</button>
+
+  <button data-value="1">1</button>
+  <button data-value="2">2</button>
+  <button data-value="3">3</button>
+  <button class="op" data-value="+">+</button>
+
+  <button data-value="0">0</button>
+  <button data-value=".">.</button>
+  <button class="equals" data-action="equals">=</button>
+  <button class="small" data-value="()">( )</button>
+</div>
+
+  </div>  <script>
+    (function(){
+      const exprEl = document.getElementById('expression');
+      const resultEl = document.getElementById('result');
+      const buttons = document.querySelectorAll('button');
+      let expr = '';
+
+      function safeSetExpression(text){
+        expr = text;
+        exprEl.textContent = expr || '0';
+      }
+
+      function safeEval(raw){
+        // replace visual symbols with JS operators
+        let s = raw.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100');
+        // disallow letters and unsafe characters
+        if(/[^0-9.+\-*/()\s]/.test(s)) throw new Error('Karakter tidak valid');
+        // prevent sequences like 2***( or unexpected tokens by using Function
+        try{
+          // eslint-disable-next-line no-new-func
+          const fn = new Function('return ('+s+')');
+          const v = fn();
+          if(!isFinite(v)) throw new Error('Hasil tak terdefinisi');
+          return v;
+        }catch(e){
+          throw new Error('Ekspresi tidak valid');
+        }
+      }
+
+      function evaluateAndShow(){
+        if(!expr) return resultEl.textContent = '0';
+        try{
+          const val = safeEval(expr);
+          // normalize small float rounding
+          const text = (Math.round((val + Number.EPSILON) * 1e12)/1e12).toString();
+          resultEl.textContent = text;
+        }catch(e){
+          resultEl.textContent = e.message;
+        }
+      }
+
+      function appendValue(v){
+        // handle parentheses button toggling
+        if(v === '()'){
+          // if there is an unmatched opening, close it; otherwise open
+          const open = (expr.match(//g)||[]).length;
+          const close = (expr.match(//g)||[]).length;
+          v = open > close ? ')' : '(';
+        }
+        // avoid multiple dots in a number
+        if(v === '.'){
+          // find last token
+          const token = (expr.match(/[0-9.]+$/) || [''])[0];
+          if(token.includes('.')) return;
+        }
+        // don't start expression with operator except - and (
+        if(expr === '' && /[+*/]/.test(v)) return;
+        expr += v;
+        safeSetExpression(expr);
+        evaluateAndShow();
+      }
+
+      buttons.forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const action = b.dataset.action;
+          const value = b.dataset.value;
+          if(action === 'all-clear'){
+            safeSetExpression('');
+            resultEl.textContent = '0';
+            return;
+          }
+          if(action === 'back'){
+            expr = expr.slice(0,-1);
+            safeSetExpression(expr);
+            evaluateAndShow();
+            return;
+          }
+          if(action === 'equals'){
+            try{
+              const val = safeEval(expr);
+              safeSetExpression(String(val));
+              resultEl.textContent = String(val);
+            }catch(e){
+              resultEl.textContent = e.message;
+            }
+            return;
+          }
+          if(value !== undefined){
+            appendValue(value);
+          }
+        });
+      });
+
+      // keyboard support
+      window.addEventListener('keydown', (ev)=>{
+        const k = ev.key;
+        if(/^[0-9]$/.test(k)) return appendValue(k);
+        if(k === 'Enter') return document.querySelector('[data-action="equals"]').click();
+        if(k === 'Backspace') return document.querySelector('[data-action="back"]').click();
+        if(k === 'Escape') return document.querySelector('[data-action="all-clear"]').click();
+        if(k === '.') return appendValue('.');
+        if(k === '+'||k === '-'||k === '*'||k === '/') return appendValue(k);
+        if(k === '%') return appendValue('%');
+        if(k === '('||k === ')') return appendValue(k);
+      });
+
+      // initialize
+      safeSetExpression('');
+      resultEl.textContent = '0';
+    })();
+  </script></body>
+  </html>hdjdkd
